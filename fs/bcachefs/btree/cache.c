@@ -160,39 +160,42 @@ static const struct rhashtable_params bch_btree_cache_params = {
 static int btree_node_data_alloc(struct bch_fs *c, struct btree *b, gfp_t gfp,
 				 bool avoid_compaction)
 {
-	BUG_ON(b->data || b->aux_data);
-
 	gfp |= __GFP_ACCOUNT|__GFP_RECLAIMABLE;
 
-	if (avoid_compaction && bch2_mm_avoid_compaction) {
-		/*
-		 * Cursed hack: mm doesn't know how to limit the amount of time
-		 * we spend blocked on compaction, even if we specified a
-		 * vmalloc fallback.
-		 *
-		 * So we have to do that ourselves: only try for a high order
-		 * page allocation if we're GFP_NOWAIT, otherwise straight to
-		 * vmalloc.
-		 */
-		b->data = gfp & __GFP_RECLAIM
-			? __vmalloc(btree_buf_bytes(b), gfp)
-			: kmalloc(btree_buf_bytes(b), gfp);
-	} else {
-		b->data = kvmalloc(btree_buf_bytes(b), gfp);
+	if (!b->data) {
+		if (avoid_compaction && bch2_mm_avoid_compaction) {
+			/*
+			 * Cursed hack: mm doesn't know how to limit the amount of time
+			 * we spend blocked on compaction, even if we specified a
+			 * vmalloc fallback.
+			 *
+			 * So we have to do that ourselves: only try for a high order
+			 * page allocation if we're GFP_NOWAIT, otherwise straight to
+			 * vmalloc.
+			 */
+			b->data = gfp & __GFP_RECLAIM
+				? __vmalloc(btree_buf_bytes(b), gfp)
+				: kmalloc(btree_buf_bytes(b), gfp);
+		} else {
+			b->data = kvmalloc(btree_buf_bytes(b), gfp);
+		}
+		if (!b->data)
+			return bch_err_throw(c, ENOMEM_btree_node_mem_alloc);
 	}
-	if (!b->data)
-		return bch_err_throw(c, ENOMEM_btree_node_mem_alloc);
+
+	if (!b->aux_data) {
 #ifdef __KERNEL__
-	b->aux_data = kvmalloc(btree_aux_data_bytes(b), gfp);
+		b->aux_data = kvmalloc(btree_aux_data_bytes(b), gfp);
 #else
-	b->aux_data = mmap(NULL, btree_aux_data_bytes(b),
-			   PROT_READ|PROT_WRITE|PROT_EXEC,
-			   MAP_PRIVATE|MAP_ANONYMOUS, 0, 0);
-	if (b->aux_data == MAP_FAILED)
-		b->aux_data = NULL;
+		b->aux_data = mmap(NULL, btree_aux_data_bytes(b),
+				   PROT_READ|PROT_WRITE|PROT_EXEC,
+				   MAP_PRIVATE|MAP_ANONYMOUS, 0, 0);
+		if (b->aux_data == MAP_FAILED)
+			b->aux_data = NULL;
 #endif
-	if (!b->aux_data)
-		return bch_err_throw(c, ENOMEM_btree_node_mem_alloc);
+		if (!b->aux_data)
+			return bch_err_throw(c, ENOMEM_btree_node_mem_alloc);
+	}
 
 	return 0;
 }
