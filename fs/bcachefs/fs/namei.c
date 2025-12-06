@@ -607,12 +607,13 @@ static int __bch2_inum_to_path(struct btree_trans *trans,
 {
 	unsigned orig_pos = path->pos;
 	int ret = bch2_inum_to_path_reversed(trans, subvol, inum, snapshot, path);
-	if (!ret) {
-		if (orig_pos == path->pos)
+	if (bch2_err_matches(ret, BCH_ERR_transaction_restart))
+		path->pos = orig_pos; /* Don't leave garbage output */
+	else {
+		if (!ret && orig_pos == path->pos)
 			prt_char(path, '/');
 		printbuf_reverse_from(path, orig_pos);
-	} else
-		path->pos = orig_pos; /* Don't leave garbage output */
+	}
 	return ret;
 }
 
