@@ -680,8 +680,6 @@ struct bch_sb_field_journal_v2 {
 	}			d[];
 };
 
-/* BCH_SB_FIELD_key_labels: */
-
 /*
  * Key Labels Feature
  * 
@@ -694,11 +692,11 @@ struct bch_sb_field_journal_v2 {
  *
  * Structure Alignment:
  * - All structures are 64-bit aligned
- * - Total size: 72 bytes per key label
+ * - Total size: 80 bytes per key label
  * - Maximum 255 key labels per filesystem
  */
 
-/* Key label structure - 72 bytes total, 64-bit aligned */
+/* Key label structure - 80 bytes total, 64-bit aligned */
 struct bch_sb_key_label {
 	__u8	key_index;		/* 1 byte - Key identifier (0-255) */
 	__u8	label[56];		/* 56 bytes - Human-readable label */
